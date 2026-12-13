@@ -37,7 +37,7 @@ export type Resena = {
   oficio: string;
 };
 
-/** Lo que Claude entendio del texto libre del cliente. */
+/** Lo que la app entendio del texto libre del cliente. */
 export type Interpretacion = {
   oficio: string | null;
   tipoTrabajo: string;

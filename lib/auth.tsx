@@ -48,7 +48,7 @@ function useSesionInterna() {
         const perfil = await google.iniciar();
         if (!perfil) return; // cerro la ventana
         registrarIngreso(perfil); // queda en la base quien entro
-        await guardar({ ...perfil, invitado: false, rol: null });
+        await guardar({ ...perfil, invitado: false, rol: usuario?.rol ?? null }); // conserva lo que eligio
       } catch (e) {
         setError(e instanceof Error ? e.message : 'No se pudo entrar con Google.');
       } finally {

@@ -1,70 +1,47 @@
 import type { Coordenada, Interpretacion, ResultadoBusqueda, Sugerencia } from './tipos';
-import { TRABAJADORES } from './mock';
-import { buscarCandidatos, marcarPatrocinado } from './ranking';
+import { todosLosTrabajadores } from './trabajadores';
+import { buscarCandidatos, marcarPatrocinado, distanciaKm } from './ranking';
 import { nombreOficio } from './oficios';
 
-const URL_SUPABASE = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const LLAVE_SUPABASE = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
-
-export const hayBackend = Boolean(URL_SUPABASE && LLAVE_SUPABASE);
-
 /**
- * Busca trabajadores a partir de texto libre.
+ * Busca trabajadores a partir de texto libre (la barra de busqueda).
  *
- * Con backend: llama a la Edge Function, que usa Claude para entender y
- * explicar. Sin backend: cae al modo local de palabras clave, para que la
- * app se pueda probar hoy y para que siga sirviendo sin senal.
+ * Primero revisa si escribio el nombre de alguien; si no, detecta el oficio
+ * con palabras clave y ordena por cercania y calificacion (lib/ranking.ts).
+ * Funciona sin internet. La conversacion con IA vive en app/asistente.tsx
+ * y usa el servidor de servidor_ia/ (Qwen con Ollama).
  */
 export async function buscar(texto: string, origen: Coordenada): Promise<ResultadoBusqueda> {
-  if (hayBackend) {
-    try {
-      return await buscarConIA(texto, origen);
-    } catch (e) {
-      console.warn('IA no disponible, uso modo local:', e);
-    }
-  }
+  // Primero: ¿escribio el nombre de alguien? (ej. "Uriel Garcia")
+  const porNombre = buscarPorNombre(texto, origen);
+  if (porNombre) return porNombre;
   return buscarLocal(texto, origen);
 }
 
-async function buscarConIA(texto: string, origen: Coordenada): Promise<ResultadoBusqueda> {
-  const resp = await fetch(`${URL_SUPABASE}/functions/v1/recomendar`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${LLAVE_SUPABASE}`,
-    },
-    body: JSON.stringify({ texto, lat: origen.lat, lng: origen.lng }),
+/**
+ * Busqueda por nombre: todas las palabras que escribio (de 3+ letras) deben
+ * estar en el nombre del trabajador. Sin acentos ni mayusculas.
+ */
+function buscarPorNombre(texto: string, origen: Coordenada): ResultadoBusqueda | null {
+  const palabras = normalizar(texto).split(/\s+/).filter((p) => p.length >= 3);
+  if (!palabras.length) return null;
+  const hallados = todosLosTrabajadores().filter((t) => {
+    const nombre = normalizar(t.nombre);
+    return palabras.every((p) => nombre.includes(p));
   });
-
-  if (!resp.ok) throw new Error(`Edge function respondio ${resp.status}`);
-  const datos = await resp.json();
-
-  const porId = new Map<string, any>((datos.candidatos ?? []).map((c: any) => [c.id, c]));
-  const sugerencias: Sugerencia[] = (datos.sugerencias ?? [])
-    .map((s: any) => {
-      const c = porId.get(s.id);
-      if (!c) return null;
-      return {
-        trabajador: aTrabajador(c),
-        distanciaKm: c.distancia_km,
-        razon: s.razon,
-        patrocinado: false,
-      };
-    })
-    .filter(Boolean);
-
-  return { interpretacion: datos.interpretacion, sugerencias, modoLocal: false };
-}
-
-function aTrabajador(c: any) {
+  if (!hallados.length) return null;
+  // Por nombre no filtramos por distancia: si lo buscas, quieres verlo aunque viva lejos.
+  const cands = hallados
+    .map((t) => ({ trabajador: t, distanciaKm: distanciaKm(origen, { lat: t.lat, lng: t.lng }) }))
+    .sort((a, b) => a.distanciaKm - b.distanciaKm)
+    .slice(0, 20);
   return {
-    id: c.id, nombre: c.nombre, oficios: c.oficios ?? [], descripcion: c.descripcion,
-    municipio: c.municipio, colonia: c.colonia, lat: 0, lng: 0, radioKm: 0,
-    telefono: c.telefono, fotoUrl: c.foto_url,
-    calificacion: Number(c.calificacion), numResenas: c.num_resenas,
-    trabajosHechos: c.trabajos_hechos ?? 0, minRespuesta: c.min_respuesta,
-    precioDesde: c.precio_desde, verificado: c.verificado,
-    plan: c.plan ?? 'gratis', disponibleHoy: c.disponible_hoy,
+    interpretacion: {
+      oficio: null, tipoTrabajo: 'Búsqueda por nombre', urgencia: 'sin_prisa', presupuesto: 'no_dijo',
+      resumen: `Personas que se llaman “${texto.trim()}”.`,
+    },
+    sugerencias: cands.map((c) => ({ trabajador: c.trabajador, distanciaKm: c.distanciaKm, razon: 'Coincide con el nombre que buscaste.', patrocinado: false })),
+    modoLocal: true,
   };
 }
 
@@ -75,8 +52,8 @@ function aTrabajador(c: any) {
  * ===================================================================== */
 
 const PISTAS: Record<string, string[]> = {
-  plomeria: ['fuga', 'agua', 'llave', 'tuberia', 'tuberia', 'tinaco', 'bomba', 'drenaje', 'wc', 'bano', 'gotea', 'gotear', 'calentador', 'boiler', 'destapar', 'tapado', 'coladera'],
-  electricidad: ['luz', 'corto', 'apagon', 'cable', 'contacto', 'foco', 'electrico', 'electricidad', 'chispas', 'pastilla', 'medidor', 'instalacion electrica'],
+  plomeria: ['fuga', 'agua', 'llave', 'tuberia', 'tuberia', 'tinaco', 'bomba', 'drenaje', 'wc', 'baño', 'gotea', 'gotear', 'calentador', 'boiler', 'destapar', 'tapado', 'coladera'],
+  electricidad: ['luz', 'corto', 'apagon', 'cable', 'contacto', 'foco', 'eléctrico', 'electricidad', 'chispas', 'pastilla', 'medidor', 'instalación eléctrica'],
   impermeabilizacion: ['gotera', 'techo', 'azotea', 'filtra', 'filtracion', 'llueve', 'lluvia', 'humedad', 'impermeabiliza', 'se mete el agua'],
   albanileria: ['muro', 'pared', 'cemento', 'losa', 'castillo', 'aplanado', 'ladrillo', 'construir', 'barda', 'piso', 'obra'],
   carpinteria: ['closet', 'madera', 'mueble', 'puerta', 'cocina integral', 'repisa', 'carpintero', 'librero'],
@@ -88,13 +65,13 @@ const PISTAS: Record<string, string[]> = {
   mudanzas: ['mudanza', 'flete', 'camioneta', 'cargar', 'mover mis cosas', 'transportar'],
   cocina: ['comida', 'banquete', 'mole', 'fiesta', 'cocinar', 'bautizo', 'boda', 'taquiza', 'cumpleanos', 'catering'],
   costura: ['coser', 'costura', 'vestido', 'ropa', 'bordado', 'ajustar', 'dobladillo', 'sastre'],
-  mecanica: ['carro', 'coche', 'auto', 'motor', 'frenos', 'afinacion', 'mecanico', 'bateria', 'llanta'],
-  cuidados: ['cuidar', 'abuelo', 'abuela', 'enfermo', 'ninos', 'bebe', 'acompanar', 'adulto mayor'],
+  mecanica: ['carro', 'coche', 'auto', 'motor', 'frenos', 'afinacion', 'mecánico', 'bateria', 'llanta'],
+  cuidados: ['cuidar', 'abuelo', 'abuela', 'enfermo', 'niños', 'bebe', 'acompanar', 'adulto mayor'],
   computo: ['computadora', 'laptop', 'internet', 'wifi', 'red', 'impresora', 'pc', 'virus'],
 };
 
 const URGENTE = ['urge', 'urgente', 'ahorita', 'ahora', 'hoy', 'ya', 'emergencia', 'inunda', 'de inmediato'];
-const BARATO = ['barato', 'economico', 'poco dinero', 'no tengo mucho', 'corto de', 'accesible', 'lo mas barato'];
+const BARATO = ['barato', 'económico', 'poco dinero', 'no tengo mucho', 'corto de', 'accesible', 'lo más barato'];
 
 /** Quita acentos y baja a minusculas para comparar sin sorpresas. */
 function normalizar(s: string): string {
@@ -118,7 +95,7 @@ function buscarLocal(texto: string, origen: Coordenada): ResultadoBusqueda {
   const urgencia: Interpretacion['urgencia'] = URGENTE.some((p) => t.includes(p)) ? 'hoy' : 'esta_semana';
   const presupuesto: Interpretacion['presupuesto'] = BARATO.some((p) => t.includes(p)) ? 'bajo' : 'no_dijo';
 
-  const candidatos = buscarCandidatos(TRABAJADORES, { oficio, origen, urgencia, limite: 8 });
+  const candidatos = buscarCandidatos(todosLosTrabajadores(), { oficio, origen, urgencia, limite: 8 });
   const idPatrocinado = marcarPatrocinado(candidatos);
 
   const sugerencias: Sugerencia[] = candidatos.slice(0, 5).map((c) => ({
@@ -136,7 +113,7 @@ function buscarLocal(texto: string, origen: Coordenada): ResultadoBusqueda {
       presupuesto,
       resumen: oficio
         ? `Buscas ${nombreOficio(oficio).toLowerCase()}${urgencia === 'hoy' ? ' para hoy' : ''}.`
-        : 'No identifique bien el oficio, te muestro lo mas cercano.',
+        : 'No identifiqué bien el oficio, te muestro lo más cercano.',
     },
     sugerencias,
     modoLocal: true,
@@ -146,7 +123,7 @@ function buscarLocal(texto: string, origen: Coordenada): ResultadoBusqueda {
 /** Razon armada con plantillas. Cumple, pero se nota rigida al lado de la IA. */
 function razonLocal(t: any, dist: number, urgencia: string): string {
   const partes: string[] = [`A ${dist.toFixed(1)} km de ti`];
-  if (t.numResenas >= 10) partes.push(`${t.calificacion} de calificacion con ${t.numResenas} resenas`);
+  if (t.numResenas >= 10) partes.push(`${t.calificacion} de calificación con ${t.numResenas} reseñas`);
   if (urgencia === 'hoy' && t.disponibleHoy) partes.push(`disponible hoy y contesta en ${t.minRespuesta} min`);
   else if (t.minRespuesta <= 20) partes.push(`contesta en ${t.minRespuesta} min`);
   if (t.precioDesde) partes.push(`desde $${t.precioDesde}`);

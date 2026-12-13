@@ -1,8 +1,14 @@
-import { View, Text, ScrollView, Pressable, StyleSheet, Linking, Alert } from 'react-native';
-import { useLocalSearchParams, Stack } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { View, Text, ScrollView, Pressable, StyleSheet, Linking, Alert, TextInput, ActivityIndicator, KeyboardAvoidingView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useLocalSearchParams, Stack, useRouter } from 'expo-router';
+import { avisar } from '../../lib/aviso';
 import { useColores, radio, espacio } from '../../lib/theme';
-import { TRABAJADORES, RESENAS } from '../../lib/mock';
-import { nombreOficio, oficioPorSlug } from '../../lib/oficios';
+import { useTrabajadores, resenasDe, dejarResena, esDeLaBase, contactarPorWhatsApp, miPerfilTrabajador } from '../../lib/trabajadores';
+import { useSesion } from '../../lib/auth';
+import type { Resena } from '../../lib/tipos';
+import { nombreOficio } from '../../lib/oficios';
 import { Estrellas, Insignia } from '../../components/Tarjeta';
 import { useUbicacion } from '../../lib/ubicacion';
 import { distanciaKm } from '../../lib/ranking';
@@ -11,8 +17,22 @@ export default function Perfil() {
   const c = useColores();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { origen } = useUbicacion();
+  const { usuario } = useSesion();
+  const arriba = useSafeAreaInsets().top;
 
-  const t = TRABAJADORES.find((x) => x.id === id);
+  const trabajadores = useTrabajadores();
+  const [resenas, setResenas] = useState<Resena[]>([]);
+  const recargarResenas = () => { if (id) resenasDe(id).then(setResenas); };
+  // ¿Es mi propio perfil? Entonces muestro "Editar" en vez de WhatsApp.
+  const router = useRouter();
+  const [esMio, setEsMio] = useState(false);
+  const miCorreo = usuario && !usuario.invitado ? usuario.correo : '';
+  useEffect(() => {
+    if (miCorreo && id && esDeLaBase(id)) miPerfilTrabajador(miCorreo).then((p) => setEsMio(p?.id === id)).catch(() => {});
+  }, [miCorreo, id]);
+  useEffect(recargarResenas, [id]);
+
+  const t = trabajadores.find((x) => x.id === id);
   if (!t) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
@@ -21,7 +41,6 @@ export default function Perfil() {
     );
   }
 
-  const resenas = RESENAS.filter((r) => r.trabajadorId === t.id);
   const dist = distanciaKm(origen, { lat: t.lat, lng: t.lng });
 
   /**
@@ -33,20 +52,19 @@ export default function Perfil() {
    * resenar a quien nunca contactaste.
    */
   const abrirWhatsApp = async () => {
-    // TODO: registrar en contactos cuando Supabase este conectado.
-    const saludo = encodeURIComponent(
-      `Hola ${t.nombre.split(' ')[0]}, te encontre en Chambitas. Necesito ayuda con `,
-    );
-    const url = `https://wa.me/${t.telefono}?text=${saludo}`;
-    const puede = await Linking.canOpenURL(url);
-    if (puede) Linking.openURL(url);
-    else Alert.alert('WhatsApp no disponible', `Marcale al ${t.telefono}`);
+    // Queda registrado: el trabajador ve quien lo contacto y el cliente a quien contrato.
+    const url = await contactarPorWhatsApp(t, usuario?.invitado ? '' : usuario?.correo ?? '');
+    try {
+      await Linking.openURL(url);
+    } catch {
+      avisar('WhatsApp no disponible', `Márcale al ${t.telefono}`);
+    }
   };
 
   return (
-    <>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={arriba + 56}>
       <Stack.Screen options={{ title: t.nombre }} />
-      <ScrollView contentContainerStyle={{ padding: espacio.md, gap: espacio.md, paddingBottom: 100 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: espacio.md, gap: espacio.md, paddingBottom: 100 }}>
 
         <View style={[e.encabezado, { backgroundColor: c.tarjeta, borderColor: c.borde }]}>
           <View style={[e.avatar, { backgroundColor: c.primarioSuave }]}>
@@ -58,13 +76,13 @@ export default function Perfil() {
           <Text style={{ color: c.texto, fontSize: 21, fontWeight: '800' }}>{t.nombre}</Text>
 
           <Text style={{ color: c.suave, fontSize: 13, textAlign: 'center' }}>
-            {t.oficios.map((o) => `${oficioPorSlug(o)?.emoji ?? ''} ${nombreOficio(o)}`).join('  ')}
+            {t.oficios.map(nombreOficio).join(' · ')}
           </Text>
 
           <View style={[e.fila, { gap: 8 }]}>
             <Estrellas valor={t.calificacion} tam={16} />
             <Text style={{ color: c.texto, fontWeight: '700' }}>{t.calificacion.toFixed(1)}</Text>
-            <Text style={{ color: c.suave, fontSize: 13 }}>({t.numResenas} resenas)</Text>
+            <Text style={{ color: c.suave, fontSize: 13 }}>({t.numResenas} reseñas)</Text>
           </View>
 
           <View style={[e.fila, { gap: 6, flexWrap: 'wrap', justifyContent: 'center' }]}>
@@ -91,17 +109,16 @@ export default function Perfil() {
           <Text style={{ color: c.suave, fontSize: 12 }}>
             Se traslada hasta {t.radioKm} km a la redonda.
           </Text>
-          {t.precioDesde != null && (
-            <Text style={{ color: c.suave, fontSize: 12 }}>
-              Cobra desde ${t.precioDesde}. El precio final lo acuerdan directamente.
-            </Text>
-          )}
+          <Text style={{ color: c.texto, fontSize: 13, fontWeight: '700' }}>
+            {t.precioDesde != null ? `Cobra desde $${t.precioDesde}` : 'Precio a convenir'}
+          </Text>
+          <Text style={{ color: c.suave, fontSize: 12 }}>El precio final lo acuerdan directamente por WhatsApp.</Text>
         </Seccion>
 
-        <Seccion titulo={`Resenas (${resenas.length})`}>
+        <Seccion titulo={`Reseñas (${resenas.length})`}>
           {resenas.length === 0 ? (
             <Text style={{ color: c.suave, fontSize: 13 }}>
-              Todavia no tiene resenas. Si lo contratas, cuentanos como te fue.
+              Todavía no tiene reseñas. Si lo contratas, cuéntanos como te fue.
             </Text>
           ) : (
             resenas.map((r) => (
@@ -118,23 +135,141 @@ export default function Perfil() {
               </View>
             ))
           )}
-          <Text style={{ color: c.suave, fontSize: 11, fontStyle: 'italic' }}>
-            Solo puede resenar quien de verdad pidio su contacto por aqui.
-          </Text>
+          <FormularioResena
+            trabajadorId={t.id}
+            oficios={t.oficios}
+            alGuardar={recargarResenas}
+          />
         </Seccion>
       </ScrollView>
 
       <View style={[e.barra, { backgroundColor: c.tarjeta, borderColor: c.borde }]}>
+        {esMio ? (
+          // Es su propio perfil: en vez de escribirse a si mismo, lo puede corregir.
+          <Pressable
+            onPress={() => router.push('/alta')}
+            style={({ pressed }) => [e.botonWa, { backgroundColor: c.jade, opacity: pressed ? 0.85 : 1 }]}
+          >
+            <MaterialCommunityIcons name="pencil" size={22} color="#fff" />
+            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>Editar mi perfil</Text>
+          </Pressable>
+        ) : (
         <Pressable
           onPress={abrirWhatsApp}
           style={({ pressed }) => [e.botonWa, { backgroundColor: '#25D366', opacity: pressed ? 0.85 : 1 }]}
         >
+          <MaterialCommunityIcons name="whatsapp" size={22} color="#fff" />
           <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>
             Escribirle por WhatsApp
           </Text>
         </Pressable>
+        )}
       </View>
-    </>
+    </KeyboardAvoidingView>
+  );
+}
+
+/** Dejar una reseña: estrellas + comentario. Hay que entrar con Google. */
+function FormularioResena({ trabajadorId, oficios, alGuardar }: {
+  trabajadorId: string; oficios: string[]; alGuardar: () => void;
+}) {
+  const c = useColores();
+  const { usuario } = useSesion();
+  const [abierto, setAbierto] = useState(false);
+  const [estrellas, setEstrellas] = useState(0);
+  const [comentario, setComentario] = useState('');
+  const [oficio, setOficio] = useState<string | null>(oficios[0] ?? null);
+  const [enviando, setEnviando] = useState(false);
+
+  const abrir = () => {
+    if (!esDeLaBase(trabajadorId)) {
+      avisar('Perfil de demostración', 'Este perfil es de ejemplo. Las reseñas se pueden dejar en los trabajadores reales.');
+      return;
+    }
+    if (!usuario || usuario.invitado || !usuario.correo) {
+      avisar('Entra con Google', 'Para dejar una reseña tienes que entrar con tu cuenta de Google. Así evitamos reseñas falsas.');
+      return;
+    }
+    setAbierto(true);
+  };
+
+  const enviar = async () => {
+    if (!usuario) return;
+    setEnviando(true);
+    try {
+      await dejarResena({
+        trabajadorId, correo: usuario.correo, nombre: usuario.nombre,
+        estrellas, comentario, oficio,
+      });
+      setAbierto(false); setEstrellas(0); setComentario('');
+      alGuardar();
+      avisar('¡Gracias! ⭐', 'Tu reseña ya se publicó.');
+    } catch (err) {
+      avisar('No se pudo guardar', err instanceof Error ? err.message : 'Revisa tu internet e inténtalo otra vez.');
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  if (!abierto) {
+    return (
+      <Pressable onPress={abrir} style={({ pressed }) => [e.botonResena, { borderColor: c.primario, opacity: pressed ? 0.7 : 1 }]}>
+        <MaterialCommunityIcons name="star-plus-outline" size={18} color={c.primario} />
+        <Text style={{ color: c.primario, fontWeight: '800' }}>Dejar una reseña</Text>
+      </Pressable>
+    );
+  }
+
+  const textos = ['', 'Muy mal', 'Mal', 'Regular', 'Bien', '¡Excelente!'];
+  return (
+    <View style={[e.resena, { borderColor: c.primario, gap: espacio.sm }]}>
+      <Text style={{ color: c.texto, fontWeight: '800' }}>¿Cómo te fue?</Text>
+      <View style={[e.fila, { gap: 6 }]}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Pressable key={n} onPress={() => setEstrellas(n)} hitSlop={6}>
+            <MaterialCommunityIcons name={n <= estrellas ? 'star' : 'star-outline'} size={34} color={c.oro} />
+          </Pressable>
+        ))}
+      </View>
+      {estrellas > 0 && <Text style={{ color: c.suave, fontSize: 12 }}>{textos[estrellas]}</Text>}
+
+      {oficios.length > 1 && (
+        <View style={[e.fila, { gap: 6, flexWrap: 'wrap' }]}>
+          {oficios.map((o) => (
+            <Pressable
+              key={o}
+              onPress={() => setOficio(o)}
+              style={[e.chip, { borderColor: c.borde, backgroundColor: oficio === o ? c.primario : 'transparent' }]}
+            >
+              <Text style={{ color: oficio === o ? '#fff' : c.texto, fontSize: 12, fontWeight: '600' }}>{nombreOficio(o)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+
+      <TextInput
+        value={comentario}
+        onChangeText={setComentario}
+        placeholder="Cuéntale a otros cómo trabajó (opcional)"
+        placeholderTextColor={c.suave}
+        multiline
+        maxLength={500}
+        style={[e.campo, { color: c.texto, borderColor: c.borde }]}
+      />
+
+      <View style={[e.fila, { gap: espacio.sm }]}>
+        <Pressable onPress={() => setAbierto(false)} style={[e.botonChico, { borderColor: c.borde }]}>
+          <Text style={{ color: c.suave, fontWeight: '700' }}>Cancelar</Text>
+        </Pressable>
+        <Pressable
+          onPress={enviar}
+          disabled={estrellas === 0 || enviando}
+          style={[e.botonChico, { flex: 1, borderColor: c.primario, backgroundColor: estrellas ? c.primario : c.borde }]}
+        >
+          {enviando ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '800' }}>Publicar reseña</Text>}
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
@@ -169,9 +304,13 @@ const e = StyleSheet.create({
   dato: { flex: 1, borderWidth: 1, borderRadius: radio.medio, padding: espacio.sm, alignItems: 'center', gap: 2 },
   seccion: { borderWidth: 1, borderRadius: radio.medio, padding: espacio.md, gap: espacio.sm },
   resena: { borderWidth: 1, borderRadius: radio.chico, padding: espacio.sm, gap: 4 },
+  botonResena: { flexDirection: 'row', gap: 6, justifyContent: 'center', alignItems: 'center', borderWidth: 1.5, borderRadius: radio.chico, paddingVertical: 11 },
+  chip: { borderWidth: 1, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 10 },
+  campo: { borderWidth: 1, borderRadius: radio.chico, padding: espacio.sm, minHeight: 80, textAlignVertical: 'top', fontSize: 14 },
+  botonChico: { borderWidth: 1, borderRadius: radio.chico, paddingVertical: 11, paddingHorizontal: 14, alignItems: 'center' },
   barra: {
     position: 'absolute', left: 0, right: 0, bottom: 0,
     borderTopWidth: 1, padding: espacio.md, paddingBottom: espacio.lg,
   },
-  botonWa: { borderRadius: radio.chico, paddingVertical: 15, alignItems: 'center' },
+  botonWa: { flexDirection: 'row', gap: 8, justifyContent: 'center', borderRadius: radio.chico, paddingVertical: 15, alignItems: 'center' },
 });

@@ -1,6 +1,8 @@
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
-import { useColores, radio, espacio } from '../lib/theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useColores, espacio, fuenteTitulo, fuenteCursiva } from '../lib/theme';
 import { useSesion } from '../lib/auth';
+import { Isotipo } from '../components/Logo';
 import Svg, { Path } from 'react-native-svg';
 
 /** Logo oficial de Google, en sus cuatro colores. */
@@ -19,24 +21,31 @@ export default function Login() {
   const { entrarConGoogle, entrarComoInvitado, entrando, error } = useSesion();
 
   return (
-    <View style={{ flex: 1, justifyContent: 'center', padding: espacio.lg, gap: espacio.md, backgroundColor: c.fondo }}>
-      <Text style={{ fontSize: 56, textAlign: 'center' }}>🛠</Text>
-      <Text style={{ color: c.primario, fontSize: 36, fontWeight: '900', textAlign: 'center' }}>Chambitas</Text>
-      <Text style={{ color: c.suave, fontSize: 15, textAlign: 'center', marginBottom: espacio.lg }}>
-        Encuentra trabajadores de oficio cerca de ti, en Oaxaca.
-      </Text>
+    <View style={{ flex: 1, justifyContent: 'flex-end', padding: espacio.lg, paddingBottom: espacio.xl * 1.5, gap: espacio.md, backgroundColor: c.fondo }}>
+      {/* Brillo de barro arriba, como en el buscador */}
+      <LinearGradient colors={['rgba(240,117,76,0.38)', 'rgba(240,117,76,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 460 }} />
+
+      <View style={{ flex: 1, justifyContent: 'center', gap: espacio.md }}>
+        <Isotipo tam={72} />
+        <Text style={{ color: c.texto, fontSize: 46, lineHeight: 50, fontFamily: fuenteCursiva, letterSpacing: -1 }}>
+          Alguien de confianza, <Text style={{ fontFamily: fuenteTitulo, color: c.oro }}>a la vuelta</Text> de tu casa.
+        </Text>
+        <Text style={{ color: c.suave, fontSize: 15, lineHeight: 22 }}>
+          Plomeros, electricistas, cocineras y más en Oaxaca, con reseñas reales y directo por WhatsApp.
+        </Text>
+      </View>
 
       <Pressable
         onPress={entrarConGoogle}
         disabled={entrando}
-        style={{ backgroundColor: c.tarjeta, borderColor: c.borde, borderWidth: 1, borderRadius: radio.chico, padding: 15, alignItems: 'center' }}
+        style={{ backgroundColor: c.texto, borderRadius: 999, padding: 17, alignItems: 'center' }}
       >
         {entrando ? (
-          <ActivityIndicator color={c.suave} />
+          <ActivityIndicator color={c.fondo} />
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <LogoGoogle />
-            <Text style={{ color: c.texto, fontWeight: '700', fontSize: 15 }}>Continuar con Google</Text>
+            <Text style={{ color: c.fondo, fontWeight: '700', fontSize: 16 }}>Continuar con Google</Text>
           </View>
         )}
       </Pressable>

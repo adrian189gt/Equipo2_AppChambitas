@@ -11,12 +11,16 @@ import { AvatarUsuario } from './AvatarUsuario';
  * igual en celular y en navegador.
  */
 export function MenuSesion({
-  visible, usuario, onCerrar, onSalir, onCambiarLado,
+  visible, usuario, onCerrar, onSalir, onCambiarLado, onEntrar, onPerfil,
 }: {
   visible: boolean;
   usuario: Usuario | null;
   onCerrar: () => void;
   onSalir: () => void;
+  /** Entrar con Google sin perder lo que estaba haciendo (para quien entro sin cuenta). */
+  onEntrar?: () => void;
+  /** Ir a "Mi perfil". */
+  onPerfil?: () => void;
   /** Permite pasar de cliente a trabajador y al reves, sin cerrar sesion. */
   onCambiarLado?: () => void;
 }) {
@@ -42,12 +46,23 @@ export function MenuSesion({
 
           <Text style={{ color: c.suave, fontSize: 13, textAlign: 'center', lineHeight: 19 }}>
             {invitado
-              ? 'Inicia sesion con Google para guardar tus favoritos y dejar resenas.'
+              ? 'Inicia sesión con Google para guardar tus favoritos y dejar reseñas.'
               : usuario?.correo}
           </Text>
 
+          {onPerfil && (
+            <Pressable
+              onPress={onPerfil}
+              style={({ pressed }) => [e.boton, { backgroundColor: c.primario, borderColor: c.primario, opacity: pressed ? 0.8 : 1 }]}
+            >
+              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>
+                {esTrabajador ? 'Mi perfil de trabajo' : 'Mi perfil'}
+              </Text>
+            </Pressable>
+          )}
+
           <Pressable
-            onPress={onSalir}
+            onPress={invitado && onEntrar ? onEntrar : onSalir}
             style={({ pressed }) => [
               e.boton,
               { backgroundColor: invitado ? c.primario : 'transparent',
@@ -56,7 +71,7 @@ export function MenuSesion({
             ]}
           >
             <Text style={{ color: invitado ? '#fff' : c.texto, fontWeight: '700', fontSize: 15 }}>
-              {invitado ? 'Iniciar sesion con Google' : 'Cerrar sesion'}
+              {invitado ? 'Iniciar sesión con Google' : 'Cerrar sesión'}
             </Text>
           </Pressable>
 

@@ -1,24 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, ActivityIndicator, StyleSheet, Pressable } from 'react-native';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { useColores, radio, espacio } from '../lib/theme';
 import { useUbicacion } from '../lib/ubicacion';
 import { buscar } from '../lib/ia';
-import { TRABAJADORES } from '../lib/mock';
+import { useTrabajadores } from '../lib/trabajadores';
 import { buscarCandidatos, marcarPatrocinado } from '../lib/ranking';
 import { nombreOficio } from '../lib/oficios';
 import { TarjetaTrabajador } from '../components/Tarjeta';
+import { useSesion } from '../lib/auth';
+import { registrarBusqueda } from '../lib/registro';
 import { MapaResultados } from '../components/mapa/MapaResultados';
 import type { ResultadoBusqueda } from '../lib/tipos';
 
 export default function Resultados() {
   const c = useColores();
   const router = useRouter();
-  const { q, oficio } = useLocalSearchParams<{ q?: string; oficio?: string }>();
+  const { q, oficio, vista: vistaInicial } = useLocalSearchParams<{ q?: string; oficio?: string; vista?: string }>();
+  const { usuario } = useSesion();
   const { origen, esReal, cargando: cargandoGps } = useUbicacion();
-  const [vista, setVista] = useState<'lista' | 'mapa'>('lista');
+  const trabajadores = useTrabajadores();
+  const [vista, setVista] = useState<'lista' | 'mapa'>(vistaInicial === 'mapa' ? 'mapa' : 'lista');
 
   const [datos, setDatos] = useState<ResultadoBusqueda | null>(null);
+  const guardada = useRef<string | null>(null); // la busqueda ya guardada en el historial
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -27,16 +32,16 @@ export default function Resultados() {
 
     (async () => {
       try {
-        // Por oficio: no hace falta IA, es un filtro directo. No gastamos
-        // una llamada al modelo en algo que la base resuelve sola.
-        if (oficio && !q) {
-          const cands = buscarCandidatos(TRABAJADORES, { oficio, origen, limite: 20 });
+        // Por oficio (o sin nada: todos los cercanos) no hace falta IA, es un
+        // filtro directo. No gastamos una llamada al modelo en algo que la base resuelve sola.
+        if (!q) {
+          const cands = buscarCandidatos(trabajadores, { oficio: oficio ?? null, origen, limite: 20 });
           const patro = marcarPatrocinado(cands);
           if (!vivo) return;
           setDatos({
             interpretacion: {
-              oficio, tipoTrabajo: nombreOficio(oficio), urgencia: 'esta_semana',
-              presupuesto: 'no_dijo', resumen: `${nombreOficio(oficio)} cerca de ti.`,
+              oficio: oficio ?? null, tipoTrabajo: oficio ? nombreOficio(oficio) : 'Todos', urgencia: 'esta_semana',
+              presupuesto: 'no_dijo', resumen: oficio ? `${nombreOficio(oficio)} cerca de ti.` : 'Trabajadores cerca de ti.',
             },
             sugerencias: cands.map((x) => ({
               trabajador: x.trabajador,
@@ -50,14 +55,20 @@ export default function Resultados() {
         }
 
         const r = await buscar(q ?? '', origen);
-        if (vivo) setDatos(r);
+        if (!vivo) return;
+        setDatos(r);
+        // Queda en el historial (una vez, aunque se recalcule al moverse).
+        if (guardada.current !== q) {
+          guardada.current = q ?? null;
+          registrarBusqueda(usuario?.invitado ? null : usuario?.id ?? null, q ?? '', r);
+        }
       } catch (err) {
-        if (vivo) setError('No pudimos buscar ahorita. Revisa tu conexion.');
+        if (vivo) setError('No pudimos buscar ahorita. Revisa tu conexión.');
       }
     })();
 
     return () => { vivo = false; };
-  }, [q, oficio, origen.lat, origen.lng, cargandoGps]);
+  }, [q, oficio, origen.lat, origen.lng, cargandoGps, trabajadores]);
 
   if (error) {
     return (
@@ -99,12 +110,12 @@ export default function Resultados() {
           </Text>
           <View style={e.fila}>
             {nec.urgencia === 'hoy' && <Etiqueta texto="Para hoy" />}
-            {nec.presupuesto === 'bajo' && <Etiqueta texto="Economico" />}
+            {nec.presupuesto === 'bajo' && <Etiqueta texto="Económico" />}
             {nec.oficio && <Etiqueta texto={nombreOficio(nec.oficio)} />}
           </View>
           <Pressable onPress={() => router.back()}>
             <Text style={{ color: c.primario, fontSize: 12, fontWeight: '700' }}>
-              {'¿'}No es eso? Describelo de otra forma
+              {'¿'}No es eso? Descríbelo de otra forma
             </Text>
           </Pressable>
         </View>
@@ -112,18 +123,18 @@ export default function Resultados() {
         {sugerencias.length === 0 ? (
           <View style={{ gap: espacio.sm, paddingVertical: espacio.xl }}>
             <Text style={{ color: c.texto, fontWeight: '700', textAlign: 'center' }}>
-              Todavia no hay nadie de ese oficio por tu zona.
+              Todavía no hay nadie de ese oficio por tu zona.
             </Text>
             <Text style={{ color: c.suave, fontSize: 13, textAlign: 'center' }}>
-              Chambitas apenas esta creciendo en Oaxaca.{'\n'}
-              {'¿'}Conoces a alguien? Invitalo a darse de alta.
+              Chambitas apenas está creciendo en Oaxaca.{'\n'}
+              {'¿'}Conoces a alguien? Invítalo a darse de alta.
             </Text>
           </View>
         ) : (
           <>
             <Text style={{ color: c.suave, fontSize: 13 }}>
               {sugerencias.length} {sugerencias.length === 1 ? 'persona' : 'personas'} que te pueden ayudar,
-              de la que mas te conviene a la que menos.
+              de la que más te conviene a la que menos.
             </Text>
 
             {/* Mismos resultados, dos formas de verlos. La lista sigue
@@ -133,7 +144,7 @@ export default function Resultados() {
                 <Pressable
                   key={v}
                   onPress={() => setVista(v)}
-                  style={[e.opcion, vista === v && { backgroundColor: c.primario }]}
+                  style={[e.opcion, vista === v && { backgroundColor: c.toldo }]}
                 >
                   <Text style={{ color: vista === v ? '#fff' : c.texto, fontWeight: '700', fontSize: 13 }}>
                     {v === 'lista' ? 'Lista' : 'Mapa'}
@@ -166,7 +177,7 @@ export default function Resultados() {
 
         {modoLocal && (
           <Text style={{ color: c.suave, fontSize: 11, textAlign: 'center' }}>
-            Busqueda por palabras clave. Con Supabase conectado, la IA entiende matices.
+            Búsqueda rápida por palabras clave.
           </Text>
         )}
       </ScrollView>

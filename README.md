@@ -1,160 +1,208 @@
 # Chambitas
 
-App para que la gente de Oaxaca encuentre trabajadores de oficio cerca, con
-recomendación por IA y reseñas. Los trabajadores se dan de alta gratis y pagan
-solo si quieren más visibilidad.
+Aplicación móvil y web para encontrar **trabajadores de oficio cerca de ti en Oaxaca**:
+plomeros, electricistas, albañiles, cocineras, costureras, mecánicos y más.
 
-## Correrla ahora mismo
+El cliente describe su problema con sus propias palabras ("se me gotea la llave del
+baño") y la app le recomienda a las personas más cercanas y mejor calificadas. El
+contacto se cierra por **WhatsApp**, que es donde la gente ya está.
 
-```bash
-npm run tunel
-```
+| | |
+|---|---|
+| 📱 **APK para Android** | En la sección [**Releases**](../../releases) de este repositorio |
+| 🌐 **Versión web** | https://chambitasmx.expo.app |
+| 🧰 **Tecnología** | Expo SDK 57 · React Native 0.86 · TypeScript · Supabase (Postgres) · Python (FastAPI) + Ollama (Qwen) |
 
-Escanea el QR con **Expo Go**. Funciona sin backend: trae datos de ejemplo de
-Oaxaca y búsqueda por palabras clave.
+---
 
-En casa, con WiFi normal, `npm run lan` es bastante más rápido.
+## Equipo 2
 
-### Si Expo Go dice "Something went wrong"
+| Integrante | Parte del proyecto |
+|---|---|
+| **Adrián** | Base de datos en Supabase (tablas, funciones SQL) y servidor de IA |
+| **Andrés** | App: pantallas, navegación, diseño, perfiles, reseñas, chat con IA, web y APK |
+| **Daniel** | Inicio de sesión con Google y registro de usuarios |
+| **Uriel** | Mapa con los trabajadores cercanos |
 
-Casi siempre es la red, no el código. Tres causas, en orden de frecuencia:
+---
 
-**1. El servidor anuncia `127.0.0.1`.** Tu celular intenta bajar la app de sí
-mismo. Pasa cuando la compu tiene varias tarjetas de red (VirtualBox, Hyper-V,
-WSL) y Expo escoge la equivocada. Para eso existe `npm run lan`: detecta la IP
-del WiFi en cada arranque y se la impone a Expo.
+## Qué hace la app
 
-**2. El firewall de Windows bloquea `node.exe`.** Revisa con:
+**Para quien busca un servicio**
+- Buscar en lenguaje natural ("necesito mole para un bautizo") o por el **nombre** del trabajador.
+- Ver resultados ordenados por **cercanía, calificación y rapidez**, en lista o en **mapa**.
+- **Asistente con IA**: platicas tu problema y te recomienda a un trabajador con
+  opciones parecidas y un mensaje listo para WhatsApp. Las conversaciones quedan en
+  un **historial**.
+- Abrir el **WhatsApp** del trabajador con un toque (el contacto queda registrado).
+- Dejar **reseñas** de 1 a 5 estrellas con comentario.
+- **Mi perfil**: los servicios que contrataste y las reseñas que dejaste.
 
-```bash
-powershell -c "Get-NetFirewallRule -Direction Inbound -Enabled True | Where-Object DisplayName -like '*node*' | Select DisplayName,Action,Profile"
-```
+**Para quien ofrece su trabajo**
+- Publicar un perfil con **varios oficios**, WhatsApp, precio ("desde $350") y zona de trabajo.
+- La ubicación se elige por **GPS**, por **código postal** (muestra las colonias) o buscando la colonia.
+- **Mi trabajo**: editar el perfil, ver quién te contactó y tus reseñas.
+- Un solo perfil por persona (se entra con Google) y un WhatsApp no se puede repetir.
 
-Si sale `Block` en perfil `Public`, el celular no puede llegar. **En una red
-pública (escuela, café) no bajes esa defensa: usa `npm run tunel`.**
+---
 
-**3. El WiFi aísla los dispositivos.** Común en redes de escuela y lugares
-públicos: los aparatos no se ven entre sí aunque estén en la misma red. No hay
-nada que configurar del lado tuyo — `npm run tunel` lo resuelve porque sale por
-internet en lugar de por la red local.
+## Cómo ejecutarlo
 
-Prueba rápida para saber si es red o código: abre `http://TU_IP:8081` en el
-navegador **del celular**. Si carga un JSON, la red está bien y el problema es
-otro. Si no carga, es red.
+### Requisitos
 
-## Cómo funciona la recomendación
+- **Node.js 20 o más nuevo** (probado con Node 22) — https://nodejs.org
+- Para verlo en el celular: la app **Expo Go** (Play Store / App Store) en la misma red Wi-Fi.
 
-La IA **no** es la base de datos. Son tres pasos, y cada uno hace lo que sabe hacer:
-
-```
-"Se me está goteando la llave del baño y urge"
-            │
-            ▼
-   1. Claude interpreta          → { oficio: plomeria, urgencia: hoy }
-            │
-            ▼
-   2. Postgres filtra y ordena   → 12 plomeros reales, con distancia real
-      (PostGIS, cercanía + reputación + rapidez)
-            │
-            ▼
-   3. Claude explica             → "Está a 2.3 km, 4.8★ en fugas, contesta en 8 min"
-```
-
-**Por qué así:** si le pides al modelo que elija directo de la base, se inventa
-trabajadores que no existen, tarda más y cuesta 10 veces más. Separado, Postgres
-calcula distancias exactas en microsegundos y el modelo solo traduce lenguaje.
-Además hay un filtro final en la Edge Function que descarta cualquier `id` que no
-exista de verdad: si el modelo alucinara a alguien, ahí muere.
-
-Sin backend configurado, la app cae a búsqueda por palabras clave
-(`lib/ia.ts`). Cubre lo común, no entiende matices — eso es justo lo que la IA
-agrega.
-
-## El ranking no se compra
-
-El plan de suscripción **no entra** en el puntaje de relevancia, a propósito. Si
-el dinero moviera el orden, la recomendación dejaría de ser confiable y el
-marketplace se cae solo. Lo que se vende es la etiqueta *Patrocinado*: visible,
-aparte, máximo uno, y solo si esa persona ya era competitiva por sí misma
-(`marcarPatrocinado` en `lib/ranking.ts`).
-
-## Conectar el backend
-
-### 1. Crear el proyecto en Supabase
-
-Crea uno en [supabase.com](https://supabase.com) (el plan gratis alcanza de
-sobra para empezar) y aplica el esquema:
+### Pasos
 
 ```bash
-supabase db push
+git clone https://github.com/adrian189gt/Equipo2_AppChambitas.git
+cd Equipo2_AppChambitas
+npm ci
+npx expo start
 ```
 
-O pega `supabase/schema.sql` en el SQL Editor. Eso crea las tablas, la búsqueda
-geográfica (`buscar_candidatos`) y las reglas de seguridad por filas.
+Luego:
+- presiona **`w`** para abrirla en el navegador, o
+- escanea el código QR con **Expo Go** para abrirla en el celular.
 
-### 2. Variables de la app
+> Se usa `npm ci` (y no `npm install`) para instalar **exactamente** las versiones de
+> `package-lock.json`. Así no hay errores de dependencias ni de versiones.
 
-Copia `.env.example` a `.env` y llena:
+### Modo demostración (sin configurar nada)
 
-```
-EXPO_PUBLIC_SUPABASE_URL=https://xxxxx.supabase.co
-EXPO_PUBLIC_SUPABASE_ANON_KEY=eyJ...
-```
+Sin archivo `.env` la app **funciona igual** con datos de demostración: trabajadores de
+ejemplo en Oaxaca, búsqueda, perfiles y ranking. Para el inicio de sesión basta con
+**"Entrar sin cuenta"**.
 
-Solo la llave **anon** va aquí. Es pública por diseño y está protegida por RLS.
+### Conectarla a los servicios reales (opcional)
 
-### 3. Publicar la Edge Function
+Para usar la base de datos, el login con Google, el mapa y la IA, copia `.env.example`
+a `.env` y llena los valores (cada variable está explicada en ese archivo):
 
 ```bash
-supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
-supabase functions deploy recomendar
+cp .env.example .env
 ```
 
-> **La llave de Anthropic nunca va en la app.** Un APK se abre con herramientas
-> gratuitas y la llave se extrae en minutos; te vaciarían la cuenta. Por eso vive
-> en la Edge Function, donde el celular nunca la ve.
+| Variable | Para qué |
+|---|---|
+| `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Base de datos (trabajadores reales, reseñas, perfiles) |
+| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Iniciar sesión con Google |
+| `EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY`, `GOOGLE_MAPS_ANDROID_KEY` | Mapa en web y en Android |
+| `EXPO_PUBLIC_IA_URL` | Dirección del servidor de IA |
 
-## Estructura
+Las llaves **no están en el repositorio** a propósito: el archivo `.env` está en `.gitignore`.
+
+---
+
+## Arquitectura
 
 ```
-app/                      Pantallas (expo-router)
-  index.tsx               Buscador en lenguaje natural
-  resultados.tsx          Resultados + lo que la IA entendió
-  trabajador/[id].tsx     Perfil, reseñas y botón de WhatsApp
-  alta.tsx                Alta de trabajador
-  planes.tsx              Planes freemium
+ ┌──────────────────────────┐
+ │  App (Expo / React Native)│  Android (APK) y web, mismo código
+ └────────────┬─────────────┘
+              │
+   ┌──────────┼──────────────────────┬─────────────────────┐
+   ▼          ▼                      ▼                     ▼
+ Supabase   Servidor de IA         Google               WhatsApp
+ (Postgres) (FastAPI + Ollama/Qwen) (login y mapa)       (contacto)
+```
+
+### Base de datos (`supabase/`)
+
+Postgres en Supabase. La app habla con funciones SQL (`security definer`) para que las
+reglas importantes vivan en la base y no se puedan saltar desde el celular:
+
+| Archivo | Qué agrega |
+|---|---|
+| `chambitas_supabase.sql` | Tablas base: usuarios, oficios, trabajadores, reseñas, contactos, suscripciones |
+| `registro_login.sql` | Registro de quien entra con Google |
+| `arreglo_chambitas.sql` | Ubicación (lat/lng), catálogo completo de oficios, historial de búsquedas |
+| `resenas.sql` | Dejar y leer reseñas; recalcula la calificación |
+| `perfiles.sql` | Publicar/editar perfil (uno por persona), contactos, "Mi perfil" |
+| `precio.sql` | Precio "desde" del trabajador |
+
+Se ejecutan en ese orden en **Supabase → SQL Editor**.
+
+### Servidor de IA (`servidor_ia/`)
+
+Servidor en **Python con FastAPI** que usa un modelo **Qwen** corriendo localmente con
+**Ollama** (no depende de servicios de pago). Trabaja en 3 pasos para que un modelo chico
+no se invente trabajadores:
+
+1. La IA **entiende** el problema: qué oficio necesita y si es urgente.
+2. El servidor **filtra** a los trabajadores reales que mandó la app, ya ordenados por el ranking.
+3. La IA **redacta** el consejo y el mensaje de WhatsApp. Los datos (km, estrellas, precio) los pone el servidor, nunca el modelo.
+
+Para prenderlo (en Windows basta con `INICIAR_IA.bat`):
+
+```bash
+cd servidor_ia
+pip install -r requirements.txt
+ollama pull qwen3.5:2b
+uvicorn main:app --host 0.0.0.0 --port 8000
+```
+
+Documentación automática de la API: http://localhost:8000/docs
+
+### Ranking (`lib/ranking.ts`)
+
+Cada trabajador recibe un puntaje por **distancia**, **calificación** (ajustada por número
+de reseñas), **rapidez de respuesta** y **disponibilidad hoy**. El plan de pago **no**
+sube el puntaje: solo permite la etiqueta *Patrocinado*, visible y máximo uno.
+
+---
+
+## Estructura del código
+
+```
+app/                        Pantallas (expo-router: cada archivo es una ruta)
+  index.tsx                 Inicio: buscador, oficios y mapa
+  resultados.tsx            Resultados en lista o mapa
+  asistente.tsx             Chat con la IA + historial de conversaciones
+  trabajador/[id].tsx       Perfil del trabajador, reseñas y WhatsApp
+  alta.tsx                  Publicar / editar perfil de trabajador
+  mi-trabajo.tsx            Panel del trabajador
+  mi-cuenta.tsx             Perfil del cliente
+  login.tsx, rol.tsx        Entrar con Google y elegir "busco" u "ofrezco"
+  planes.tsx                Planes para trabajadores
+components/                 Piezas reutilizables (tarjetas, mapa, menú)
 lib/
-  ia.ts                   Cliente de la IA + respaldo sin conexión
-  ranking.ts              Distancia y puntaje (espejo del SQL)
-  tipos.ts, oficios.ts, mock.ts, ubicacion.ts, theme.ts
-supabase/
-  schema.sql              Tablas, PostGIS, RLS
-  functions/recomendar/   La IA (aquí vive la API key)
+  trabajadores.ts           Lectura/escritura en Supabase (con datos demo de respaldo)
+  ranking.ts                Distancia y puntaje
+  ia.ts                     Búsqueda por texto y por nombre (funciona sin internet)
+  asistente.ts              Cliente del servidor de IA
+  colonias.ts               Colonias de Oaxaca y búsqueda por código postal
+  auth.tsx, google/         Sesión e inicio con Google (Android y web)
+  mock.ts                   Datos de demostración
+servidor_ia/                Servidor de IA (Python)
+supabase/                   Scripts de la base de datos
 ```
 
-## Decisiones que vale la pena conocer
+---
 
-**El cierre pasa por WhatsApp.** Es donde la gente ya está y donde confía.
-Forzar un chat propio solo agrega fricción. Cada apertura se registra en la
-tabla `contactos`: es la métrica que justifica cobrar ("te mandamos 14 clientes
-este mes") y el candado anti-reseñas-falsas.
+## Compilar el APK
 
-**Solo reseña quien contactó.** Está en la política de RLS, no en la app: sin
-eso, la competencia se hunde a estrellazos y los trabajadores se compran
-reseñas.
+El APK se arma en los servidores de Expo (EAS) con el perfil `preview` de `eas.json`:
 
-**Ubicación aproximada, nunca el domicilio.** Se guarda el centro de la colonia.
-La lista es pública y son casas de personas reales.
+```bash
+npx eas-cli build -p android --profile preview
+```
 
-**La app funciona sin GPS.** Si niegan el permiso, mide desde el centro de
-Oaxaca. Mucha gente no da ubicación la primera vez, y una app que no sirve sin
-permiso se desinstala.
+Para la versión web:
 
-## Lo que falta
+```bash
+npx expo export --platform web
+```
 
-- [ ] Autenticación (Supabase Auth por teléfono con OTP)
-- [ ] Guardar el alta real y subir fotos a Supabase Storage
-- [ ] Registrar `contactos` al abrir WhatsApp
-- [ ] Pantalla para dejar reseña
-- [ ] Mercado Pago + webhook que active la suscripción
-- [ ] Verificación de identidad (revisión manual al principio)
+---
+
+## Decisiones de diseño
+
+- **El cierre es por WhatsApp.** Cada vez que alguien abre el WhatsApp de un trabajador se
+  registra en `contactos`; así el trabajador ve quién lo buscó.
+- **Ubicación aproximada, nunca el domicilio.** Se guarda el centro de la colonia: la lista
+  es pública y son casas de personas reales.
+- **Funciona sin GPS.** Si no dan permiso de ubicación, se mide desde el centro de Oaxaca.
+- **Funciona sin la IA.** Si el servidor de IA está apagado, la búsqueda por palabras clave
+  y por nombre sigue funcionando.

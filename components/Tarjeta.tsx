@@ -1,7 +1,8 @@
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { useColores, radio, espacio } from '../lib/theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useColores, radio, espacio, fuenteTitulo } from '../lib/theme';
 import type { Trabajador } from '../lib/tipos';
-import { nombreOficio, oficioPorSlug } from '../lib/oficios';
+import { nombreOficio } from '../lib/oficios';
 
 export function Estrellas({ valor, tam = 13 }: { valor: number; tam?: number }) {
   const c = useColores();
@@ -28,9 +29,9 @@ function Avatar({ nombre }: { nombre: string }) {
   const c = useColores();
   const iniciales = nombre.split(' ').slice(0, 2).map((p) => p[0]).join('');
   return (
-    <View style={[e.avatar, { backgroundColor: c.primarioSuave }]}>
-      <Text style={{ color: c.primario, fontWeight: '800', fontSize: 18 }}>{iniciales}</Text>
-    </View>
+    <LinearGradient colors={['#F0754C', '#7A2A12']} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={e.avatar}>
+      <Text style={{ color: c.texto, fontFamily: fuenteTitulo, fontSize: 18 }}>{iniciales}</Text>
+    </LinearGradient>
   );
 }
 
@@ -58,12 +59,12 @@ export function TarjetaTrabajador({ trabajador: t, distanciaKm, razon, patrocina
 
         <View style={{ flex: 1, gap: 3 }}>
           <View style={[e.fila, { gap: 6 }]}>
-            <Text style={[e.nombre, { color: c.texto }]} numberOfLines={1}>{t.nombre}</Text>
+            <Text style={[e.nombre, { color: c.texto, fontFamily: fuenteTitulo }]} numberOfLines={1}>{t.nombre}</Text>
             {t.verificado && <Text style={{ color: c.jade, fontSize: 13 }}>{'✓'}</Text>}
           </View>
 
           <Text style={{ color: c.suave, fontSize: 12 }} numberOfLines={1}>
-            {t.oficios.map((o) => `${oficioPorSlug(o)?.emoji ?? ''} ${nombreOficio(o)}`).join(' · ')}
+            {t.oficios.map(nombreOficio).join(' · ')}
           </Text>
 
           <View style={[e.fila, { gap: 6 }]}>
@@ -82,7 +83,7 @@ export function TarjetaTrabajador({ trabajador: t, distanciaKm, razon, patrocina
         {t.precioDesde != null && (
           <View style={{ alignItems: 'flex-end' }}>
             <Text style={{ color: c.suave, fontSize: 10 }}>desde</Text>
-            <Text style={{ color: c.texto, fontWeight: '800', fontSize: 15 }}>${t.precioDesde}</Text>
+            <Text style={{ color: c.oro, fontWeight: '700', fontSize: 17 }}>${t.precioDesde}</Text>
           </View>
         )}
       </View>
@@ -105,11 +106,11 @@ export function TarjetaTrabajador({ trabajador: t, distanciaKm, razon, patrocina
 
 const e = StyleSheet.create({
   tarjeta: {
-    borderWidth: 1, borderRadius: radio.medio,
+    borderWidth: 1, borderRadius: radio.grande,
     padding: espacio.md, gap: espacio.sm,
   },
   fila: { flexDirection: 'row', alignItems: 'center', gap: espacio.sm },
-  avatar: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  nombre: { fontSize: 16, fontWeight: '700', flexShrink: 1 },
+  avatar: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  nombre: { fontSize: 17, flexShrink: 1 },
   razon: { padding: espacio.sm, borderRadius: radio.chico },
 });

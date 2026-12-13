@@ -1,5 +1,6 @@
 import { View, Text, ScrollView, Pressable, StyleSheet, Alert } from 'react-native';
-import { useColores, radio, espacio } from '../lib/theme';
+import { avisar } from '../lib/aviso';
+import { useColores, radio, espacio, fuenteTitulo } from '../lib/theme';
 
 type Plan = {
   slug: string;
@@ -20,15 +21,15 @@ const PLANES: Plan[] = [
     slug: 'gratis', nombre: 'Gratis', precio: 0,
     gancho: 'Para empezar a recibir clientes hoy.',
     incluye: [
-      'Tu perfil publico con oficio y zona',
-      'Apareces en todas las busquedas',
-      'Recibes resenas de tus clientes',
+      'Tu perfil público con oficio y zona',
+      'Apareces en todas las búsquedas',
+      'Recibes reseñas de tus clientes',
       'Hasta 3 fotos de tu trabajo',
     ],
   },
   {
     slug: 'impulso', nombre: 'Impulso', precio: 99, destacado: true,
-    gancho: 'Para que te vean mas y te elijan mas.',
+    gancho: 'Para que te vean más y te elijan más.',
     incluye: [
       'Todo lo del plan Gratis',
       'Insignia de identidad verificada',
@@ -39,12 +40,12 @@ const PLANES: Plan[] = [
   },
   {
     slug: 'pro', nombre: 'Pro', precio: 199,
-    gancho: 'Para quien vive de esto todos los dias.',
+    gancho: 'Para quien vive de esto todos los días.',
     incluye: [
       'Todo lo del plan Impulso',
-      'Estadisticas de que buscan en tu zona',
+      'Estadísticas de que buscan en tu zona',
       'Apoyo prioritario por WhatsApp',
-      'Perfil con fotos de antes y despues',
+      'Perfil con fotos de antes y después',
     ],
   },
 ];
@@ -55,11 +56,11 @@ export default function Planes() {
   return (
     <ScrollView contentContainerStyle={{ padding: espacio.md, gap: espacio.md }}>
       <View style={{ gap: 4 }}>
-        <Text style={{ color: c.texto, fontSize: 22, fontWeight: '900' }}>
+        <Text style={{ color: c.texto, fontSize: 22, fontFamily: fuenteTitulo }}>
           Empieza gratis, crece cuando te convenga
         </Text>
         <Text style={{ color: c.suave, fontSize: 14, lineHeight: 20 }}>
-          Nunca te cobramos comision por trabajo. Lo que cobres, es tuyo.
+          Nunca te cobramos comisión por trabajo. Lo que cobres, es tuyo.
         </Text>
       </View>
 
@@ -105,10 +106,10 @@ export default function Planes() {
 
           <Pressable
             onPress={() =>
-              Alert.alert(
+              avisar(
                 'Pagos pendientes',
                 p.precio === 0
-                  ? 'El plan gratis ya esta activo con solo darte de alta.'
+                  ? 'El plan gratis ya está activo con solo darte de alta.'
                   : 'Falta conectar Mercado Pago. Podras pagar con tarjeta, OXXO o transferencia.',
               )
             }

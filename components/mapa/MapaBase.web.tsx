@@ -23,7 +23,9 @@ export default function MapaBase({ origen, origenEsReal, trabajadores, seleccion
   return (
     <APIProvider apiKey={LLAVE}>
       <Map
+        key={origenEsReal ? 'gps' : 'centro'} // al llegar el GPS, se vuelve a centrar
         mapId="DEMO_MAP_ID"
+        colorScheme="DARK" // mapa oscuro, como el resto de la app
         defaultBounds={encuadre(origen, trabajadores)}
         disableDefaultUI
         zoomControl

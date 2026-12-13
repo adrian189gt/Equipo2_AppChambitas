@@ -1,23 +1,30 @@
-export type Oficio = { slug: string; nombre: string; emoji: string };
+import type { ComponentProps } from 'react';
+import type { MaterialCommunityIcons } from '@expo/vector-icons';
+
+/** Nombre de un icono de la coleccion Material Community. */
+export type NombreIcono = ComponentProps<typeof MaterialCommunityIcons>['name'];
+
+/** nombre = completo; corto = el que cabe bajo el icono en la cuadricula. */
+export type Oficio = { slug: string; nombre: string; corto: string; icono: NombreIcono };
 
 /** Catalogo base. Los sinonimos viven en el prompt de la IA, no aqui. */
 export const OFICIOS: Oficio[] = [
-  { slug: 'plomeria', nombre: 'Plomeria', emoji: '\u{1F6BF}' },
-  { slug: 'electricidad', nombre: 'Electricidad', emoji: '\u{26A1}' },
-  { slug: 'albanileria', nombre: 'Albanileria', emoji: '\u{1F9F1}' },
-  { slug: 'carpinteria', nombre: 'Carpinteria', emoji: '\u{1FA9A}' },
-  { slug: 'pintura', nombre: 'Pintura', emoji: '\u{1F3A8}' },
-  { slug: 'impermeabilizacion', nombre: 'Impermeabilizacion', emoji: '\u{1F327}' },
-  { slug: 'herreria', nombre: 'Herreria', emoji: '\u{1F528}' },
-  { slug: 'cerrajeria', nombre: 'Cerrajeria', emoji: '\u{1F511}' },
-  { slug: 'jardineria', nombre: 'Jardineria', emoji: '\u{1F33F}' },
-  { slug: 'limpieza', nombre: 'Limpieza', emoji: '\u{1F9F9}' },
-  { slug: 'mudanzas', nombre: 'Mudanzas y fletes', emoji: '\u{1F69A}' },
-  { slug: 'cocina', nombre: 'Cocina y banquetes', emoji: '\u{1F373}' },
-  { slug: 'costura', nombre: 'Costura', emoji: '\u{1F9F5}' },
-  { slug: 'mecanica', nombre: 'Mecanica', emoji: '\u{1F527}' },
-  { slug: 'cuidados', nombre: 'Cuidado de personas', emoji: '\u{1F49B}' },
-  { slug: 'computo', nombre: 'Computo y redes', emoji: '\u{1F4BB}' },
+  { slug: 'plomeria', nombre: 'Plomería', corto: 'Plomería', icono: 'pipe-wrench' },
+  { slug: 'electricidad', nombre: 'Electricidad', corto: 'Luz', icono: 'flash' },
+  { slug: 'albanileria', nombre: 'Albañilería', corto: 'Albañil', icono: 'wall' },
+  { slug: 'carpinteria', nombre: 'Carpintería', corto: 'Carpintería', icono: 'hand-saw' },
+  { slug: 'pintura', nombre: 'Pintura', corto: 'Pintura', icono: 'format-paint' },
+  { slug: 'impermeabilizacion', nombre: 'Impermeabilización', corto: 'Goteras', icono: 'home-roof' },
+  { slug: 'herreria', nombre: 'Herrería', corto: 'Herrería', icono: 'anvil' },
+  { slug: 'cerrajeria', nombre: 'Cerrajería', corto: 'Cerrajería', icono: 'key-variant' },
+  { slug: 'jardineria', nombre: 'Jardinería', corto: 'Jardín', icono: 'sprout' },
+  { slug: 'limpieza', nombre: 'Limpieza', corto: 'Limpieza', icono: 'broom' },
+  { slug: 'mudanzas', nombre: 'Mudanzas y fletes', corto: 'Mudanzas', icono: 'truck' },
+  { slug: 'cocina', nombre: 'Cocina y banquetes', corto: 'Cocina', icono: 'pot-steam' },
+  { slug: 'costura', nombre: 'Costura', corto: 'Costura', icono: 'needle' },
+  { slug: 'mecanica', nombre: 'Mecánica', corto: 'Mecánica', icono: 'car-wrench' },
+  { slug: 'cuidados', nombre: 'Cuidado de personas', corto: 'Cuidados', icono: 'hand-heart' },
+  { slug: 'computo', nombre: 'Cómputo y redes', corto: 'Cómputo', icono: 'laptop' },
 ];
 
 export function oficioPorSlug(slug: string): Oficio | undefined {

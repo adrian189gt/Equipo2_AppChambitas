@@ -1,11 +1,13 @@
 import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useColores, radio, espacio } from '../lib/theme';
+import { useColores, radio, espacio, fuenteTitulo } from '../lib/theme';
 import { useSesion, type Rol } from '../lib/auth';
+import type { NombreIcono } from '../lib/oficios';
 
 type Opcion = {
   rol: Rol;
-  emoji: string;
+  icono: NombreIcono;
   titulo: string;
   descripcion: string;
   puntos: string[];
@@ -14,18 +16,18 @@ type Opcion = {
 const OPCIONES: Opcion[] = [
   {
     rol: 'cliente',
-    emoji: '\u{1F50D}',
+    icono: 'magnify',
     titulo: 'Necesito un servicio',
     descripcion: 'Busco a alguien que me ayude',
     puntos: [
-      'Describe tu problema como lo dirias normal',
-      'La IA encuentra quien lo resuelve, cerca de ti',
-      'Contactalo directo por WhatsApp',
+      'Describe tu problema como lo dirías normal',
+      'La IA encuentra quién lo resuelve, cerca de ti',
+      'Contáctalo directo por WhatsApp',
     ],
   },
   {
     rol: 'trabajador',
-    emoji: '\u{1F528}',
+    icono: 'hammer-wrench',
     titulo: 'Ofrezco mi trabajo',
     descripcion: 'Quiero que me contraten',
     puntos: [
@@ -45,11 +47,11 @@ export default function ElegirRol() {
       <View style={e.contenedor}>
 
         <View style={{ gap: 6 }}>
-          <Text style={{ color: c.texto, fontSize: 26, fontWeight: '900', letterSpacing: -0.5 }}>
+          <Text style={{ color: c.texto, fontSize: 26, fontFamily: fuenteTitulo, letterSpacing: -0.5 }}>
             {usuario?.invitado ? 'Hola' : `Hola, ${usuario?.nombre?.split(' ')[0] ?? ''}`}
           </Text>
           <Text style={{ color: c.suave, fontSize: 16, lineHeight: 23 }}>
-            {'¿'}Que te trae a Chambitas?
+            ¿Qué te trae a Chambitas?
           </Text>
         </View>
 
@@ -68,7 +70,7 @@ export default function ElegirRol() {
               ]}
             >
               <View style={[e.icono, { backgroundColor: o.rol === 'cliente' ? c.primarioSuave : c.jadeSuave }]}>
-                <Text style={{ fontSize: 30 }}>{o.emoji}</Text>
+                <MaterialCommunityIcons name={o.icono} size={30} color={o.rol === 'cliente' ? c.primario : c.jade} />
               </View>
 
               <View style={{ gap: 3 }}>
@@ -93,7 +95,7 @@ export default function ElegirRol() {
         {/* Nadie queda encerrado en un rol: un plomero tambien necesita
             un electricista cuando se le va la luz en su casa. */}
         <Text style={{ color: c.suave, fontSize: 12, textAlign: 'center', lineHeight: 18 }}>
-          Puedes cambiar de opcion cuando quieras{'\n'}desde tu perfil.
+          Puedes cambiar de opción cuando quieras{'\n'}desde tu perfil.
         </Text>
       </View>
     </SafeAreaView>

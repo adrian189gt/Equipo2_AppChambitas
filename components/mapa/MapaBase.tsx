@@ -10,6 +10,7 @@ export default function MapaBase({ origen, origenEsReal, trabajadores, seleccion
 
   return (
     <MapView
+      key={origenEsReal ? 'gps' : 'centro'} // al llegar el GPS, se vuelve a centrar
       style={{ flex: 1 }}
       initialRegion={{
         latitude: (b.north + b.south) / 2, longitude: (b.east + b.west) / 2,

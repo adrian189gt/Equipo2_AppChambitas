@@ -2,8 +2,10 @@ import { useEffect } from 'react';
 import { View, ActivityIndicator } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useColorScheme } from 'react-native';
-import { useColores } from '../lib/theme';
+import { useFonts } from 'expo-font';
+import { Fraunces_800ExtraBold } from '@expo-google-fonts/fraunces/800ExtraBold';
+import { Fraunces_500Medium_Italic } from '@expo-google-fonts/fraunces/500Medium_Italic';
+import { useColores, fuenteTitulo, fuenteCursiva } from '../lib/theme';
 import { ProveedorSesion, useSesion } from '../lib/auth';
 
 /**
@@ -20,8 +22,11 @@ import { ProveedorSesion, useSesion } from '../lib/auth';
  */
 function Portero() {
   const c = useColores();
-  const oscuro = useColorScheme() === 'dark';
-  const { usuario, cargando } = useSesion();
+  const sesion = useSesion();
+  const { usuario } = sesion;
+  // Tipografia de la marca: Fraunces para titulos y su cursiva.
+  const [fuentes] = useFonts({ [fuenteTitulo]: Fraunces_800ExtraBold, [fuenteCursiva]: Fraunces_500Medium_Italic });
+  const cargando = sesion.cargando || !fuentes;
   const segmentos = useSegments();
   const router = useRouter();
 
@@ -60,13 +65,15 @@ function Portero() {
   }
 
   return (
-    <>
-      <StatusBar style={oscuro ? 'light' : 'dark'} />
+    // En computadora la app se ve como celular: una columna centrada.
+    <View style={{ flex: 1, backgroundColor: '#000' }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: 520, alignSelf: 'center', backgroundColor: c.fondo }}>
+      <StatusBar style="light" />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: c.fondo },
           headerTintColor: c.texto,
-          headerTitleStyle: { fontWeight: '800' },
+          headerTitleStyle: { fontFamily: fuenteTitulo },
           headerShadowVisible: false,
           contentStyle: { backgroundColor: c.fondo },
         }}
@@ -79,8 +86,11 @@ function Portero() {
         <Stack.Screen name="trabajador/[id]" options={{ title: '' }} />
         <Stack.Screen name="alta" options={{ title: 'Publicar mi perfil' }} />
         <Stack.Screen name="planes" options={{ title: 'Planes' }} />
+        <Stack.Screen name="asistente" options={{ title: 'Asistente con IA' }} />
+        <Stack.Screen name="mi-cuenta" options={{ title: 'Mi perfil' }} />
       </Stack>
-    </>
+      </View>
+    </View>
   );
 }
 
